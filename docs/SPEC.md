@@ -2,7 +2,7 @@
 
 > 狀態：規劃中。本文是本專案的實際規格；課程原始要求見 `docs/REQUIREMENTS.md`。名詞定義見 `docs/GLOSSARY.md`，目錄與模組邊界見 `docs/PROJECT_STRUCTURE.md`。
 
-## 1. 專案定位
+## 專案定位
 
 NSP Bank System 是一套 C++17/POSIX 的 client-server 銀行服務，重點是：
 
@@ -12,40 +12,30 @@ NSP Bank System 是一套 C++17/POSIX 的 client-server 銀行服務，重點是
 - 共用狀態放在 POSIX shared memory，使用 process-shared robust mutex。
 - 完整 ACID：WAL + snapshot + 每筆交易 `fdatasync`；crash 採 fail-stop recovery。
 
-## 2. 語言、命名與建置
+## 語言與環境
 
-- 語言：C++17；Linux/POSIX。
+- 語言：C++17/POSIX/GCC。
+- 開發環境：Ubuntu 24.04。
 - CMake project：`bank_system`；namespace：`bank::*`。
-- Library targets：`bank_base`、`bank_net`、`bank_protocol`、`bank_ipc`、`bank_storage`、`bank_domain`。
 - Executables：`bank-server`、`bank-client`、`bank-benchmark`。
-- 建置：CMake presets；Ubuntu 24.04 多階段 Docker；GTest。
-- `libs/*` 產出 static library（`.a`），供 `apps/*` 連結；改用 shared library 需 ADR。
-- 依賴：standard library + GTest；其他依賴需 ADR 並 pin 版本。
+- 建置：CMake presets； 多階段 Docker。
+- 依賴：standard library + GTest。
 - 不使用未定義縮寫。
 
-## 3. 服務範圍
+## 服務範圍
 
-支援：
+- 登入握手
+- 餘額查詢
+- 儲值
+- 提款
+- 轉帳
+- 稽核資金來源
+- 心跳/保持連接
+- 連線/請求逾時
+- 優雅關閉（SIGINT、SIGTERM）
+- 錯誤回應
 
-- Login handshake
-- Balance query
-- Deposit
-- Withdraw
-- Transfer
-- Heartbeat / keep-alive 與自動重新連線
-- Connection / request timeout
-- Graceful shutdown（SIGINT、SIGTERM）
-- Error response
-
-Non-goals：
-
-- TLS / 公開網際網路安全
-- 網頁介面
-- Config file（只支援 CLI + environment variables）
-- 多資料中心或跨區域部署
-- 密碼學安全保證（XOR 只做混淆；若做 AES 需另立 ADR）
-
-## 4. 網路與協定
+## 網路與協定
 
 - TCP，IPv4/IPv6，支援 hostname 解析。
 - Header 固定 16 bytes：magic、total length、opcode、version、flags、CRC32；所有整數 big-endian。
@@ -56,21 +46,23 @@ Non-goals：
 
 詳細格式見 `docs/PROTOCOL.md`。
 
-## 5. Server 與 Client 架構
+## Server 與 Client 架構
 
-### Master process
+### Server
 
-- 建立 listening socket、shared memory、WAL/snapshot。
-- 啟動時執行 recovery。
-- fork 多個 server processes；監督、重啟、處理 SIGTERM/SIGINT。
-- 收到 SIGTERM/SIGINT 時停止接受新連線，通知 server processes 完成進行中的請求；逾時則強制結束，最後釋放 shared memory 與 WAL。
+1. Master process
 
-### Server process
+   - 建立 listening socket、shared memory、WAL/snapshot。
+   - 啟動時執行 recovery。
+   - fork 多個 worker processes；監督、重啟、處理 SIGTERM/SIGINT。
+   - 收到 SIGTERM/SIGINT 時停止接受新連線，通知 worker processes 完成進行中的請求；逾時則強制結束，最後釋放 shared memory 與 WAL。
 
-- 每個 process 一個 event loop（`poll`）。
-- nonblocking socket、partial frame buffer、timeout、backpressure。
-- 接受連線、解碼請求、執行交易、回寫回應。
-- 不在 server process 內建立 thread；fork 必須發生在任何 thread 建立之前。
+2. Worker process
+
+   - 每個 process 一個 event loop（`poll`）。
+   - nonblocking socket、partial frame buffer、timeout、backpressure。
+   - 接受連線、解碼請求、執行交易、回寫回應。
+   - 不在 worker process 內建立 thread；fork 必須發生在任何 thread 建立之前。
 
 ### Client
 
@@ -78,7 +70,7 @@ Non-goals：
 - 統計 latency p50/p95/p99、throughput、error rate。
 - 偵測斷線後逐步拉長間隔重連；未確認的請求可重送，server 以 `(client_id, request_id)` 去重。
 
-## 6. ACID 與可靠性
+## ACID 與可靠性
 
 - Isolation：global process-shared robust mutex，交易序列化，提供 serializable isolation。
 - Atomicity：WAL record 先寫入並 `fdatasync`，成功後才套用到 shared memory。
@@ -89,7 +81,7 @@ Non-goals：
 
 交易與 WAL 細節見 `docs/ACID.md`。
 
-## 7. 設定
+## 設定
 
 - 只支援 CLI + environment variables。
 - Client host 預設 `127.0.0.1`連本地主機端
@@ -98,7 +90,7 @@ Non-goals：
 - Server port 預設 9000
 - 所有設定、預設值、範圍記錄在 `docs/CONFIGURATION.md`。
 
-## 8. 驗收條件
+## 驗收條件
 
 - CMake Debug/Release/ASan+UBSan/TSan 均可 configure/build。
 - GTest unit、integration、stress 全數通過。
@@ -107,9 +99,3 @@ Non-goals：
 - 在 WAL 寫入前、`fdatasync` 後、套用 shared memory 中、回 ACK 前 `kill -9`，重啟後資料正確且重試不重複扣款。
 - Docker compose 可啟動 server + client；WAL/snapshot 使用 persistent volume。
 - SIGINT/SIGTERM 可優雅關閉：無 zombie process、shared memory 與 WAL 正常關閉。
-- `docs/DEMO.md` 含執行時期截圖，證明 client/server 實際運作。
-- README 資料索引與實際文件一致。
-
-## 9. 文件
-
-文件清單與維護規則見 `README.md` 的「資料索引」。
