@@ -39,7 +39,7 @@
 ```bash
 ```
 
-詳細編譯/建置設定見 -> [docs/BUILD.md](docs/BUILD.md)
+詳細編譯/建置設定見 -> [docs/build.md](docs/build.md)
 
 ---
 
@@ -56,7 +56,7 @@
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | 既有 | 術語與縮寫：避免歧義 |
 | [`docs/TEAM_GUIDE.md`](docs/TEAM_GUIDE.md) | 既有 | 開發規範 |
 | `docs/protocl.md` | 待新增 | 溝通協議：封包定義及Server與Client的溝通定義 |
-| `docs/BUILD.md` | 待新增 | 建置環境：詳細的編譯設定及如何使用啟動參數、環境變數的預設值及合法值 |
+| `docs/build.md` | 既有 | 建置環境：詳細的編譯設定及如何使用啟動參數、環境變數的預設值及合法值 |
 
 ### 實作功能
 
