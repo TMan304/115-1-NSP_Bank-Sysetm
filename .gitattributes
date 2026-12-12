@@ -1,0 +1,18 @@
+# 所有文字檔統一在 Git 內維持 LF，避免 Windows 帶入 CRLF 弄壞腳本或產生假差異
+* text=auto eol=lf
+
+# 明確指定常見腳本與設定檔為 LF
+*.sh        text eol=lf
+*.cmake     text eol=lf
+CMakeLists.txt text eol=lf
+Dockerfile* text eol=lf
+*.json      text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+
+# 常見二進位檔禁止 Git 自動轉換換行
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.so   binary
+*.a    binary
