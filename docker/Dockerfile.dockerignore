@@ -1,0 +1,20 @@
+# 版控與 IDE 設定不需要進建置環境
+.git
+.gitignore
+.gitattributes
+.vscode
+.devcontainer
+
+# 絕對不要把開發容器或本機的編譯產物帶進 docker build
+build/
+out/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+
+# Docker 自身設定與文件變動時，不應破壞建置快取
+docker/
+Dockerfile*
+compose*.yaml
+docker-compose*.yml
+README.md

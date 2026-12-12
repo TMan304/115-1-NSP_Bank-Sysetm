@@ -1,0 +1,36 @@
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime-server
+      args:
+        PRESET: ${PRESET:-release}
+    image: myapp-server:${PRESET:-release}
+    # ports:
+    #   - "8080:8080"
+
+  client:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime-client
+      args:
+        PRESET: ${PRESET:-release}
+    image: myapp-client:${PRESET:-release}
+    depends_on:
+      - server
+
+  bench:
+    profiles: ["bench"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime-bench
+      args:
+        PRESET: ${PRESET:-release}
+    image: myapp-bench:${PRESET:-release}
+    depends_on:
+      - server
+    # 之後寫好參數解析再補上，例如：
+    # command: ["--host", "server", "--port", "8080", "--clients", "100"]
