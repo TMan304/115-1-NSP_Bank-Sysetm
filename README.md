@@ -39,7 +39,6 @@
 ```bash
 ```
 
-所有啟動參數表見 -> [docs/CONFIGURATION.md](docs/CONFIGURATION.md)  
 詳細編譯/建置設定見 -> [docs/BUILD.md](docs/BUILD.md)
 
 ---
@@ -55,9 +54,9 @@
 | [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | 唯讀 | 課程原始要求 |
 | [`docs/SPEC.md`](docs/SPEC.md) | 既有 | 本專案實際規格、範圍、驗收條件 |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | 既有 | 術語與縮寫：避免歧義 |
-| `docs/CONFIGURATION.md` | 待新增 | 參數定義：啟動參數、環境變數的預設值及合法值 |
-| `docs/BUILD.md` | 待新增 | 建置環境：詳細的編譯設定及如何使用 |
-| `docs/DEMO.md` | 待新增 | 執行時期截圖與展示步驟，繳交作業用 |
+| [`docs/TEAM_GUIDE.md`](docs/TEAM_GUIDE.md) | 既有 | 開發規範 |
+| `docs/protocl.md` | 待新增 | 溝通協議：封包定義及Server與Client的溝通定義 |
+| `docs/BUILD.md` | 待新增 | 建置環境：詳細的編譯設定及如何使用啟動參數、環境變數的預設值及合法值 |
 
 ### 實作功能
 
@@ -70,7 +69,6 @@
 | 文件 | 狀態 | 作用 |
 | --- | --- | --- |
 | [`docs/adr/`](docs/adr/) | 既有 | 關鍵決策與理由 |
-| `docs/TEAM_GUIDE.md` | 待新增 | 開發規範 |
-| `CODEOWNERS` | 待新增 | 目錄責任 |
+| `CODEOWNERS` | 既有 | 目錄責任 |
 | [`docs/agents/`](docs/agents/) | 既有 | agent 首要參考文件 |
 | [`AGENTS.md`](AGENTS.md) | 既有 | agent 讀取入口 |

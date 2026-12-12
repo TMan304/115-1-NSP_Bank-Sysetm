@@ -1,10 +1,12 @@
 # Bank System — 專案規格
 
-> 狀態：規劃中。本文是本專案的實際規格；課程原始要求見 `docs/REQUIREMENTS.md`。名詞定義見 `docs/GLOSSARY.md`，目錄與模組邊界見 `docs/PROJECT_STRUCTURE.md`。
+> 狀態：規劃中，暫未決定使用`C`還是`C++`，本`SPEC.md`以`C++`為前提撰寫，但這不代表最終定案使用`C++`。
+
+本文是本專案的實際規格；課程原始要求見 `docs/REQUIREMENTS.md`。名詞定義見 `docs/GLOSSARY.md`，目錄與模組邊界見 `docs/PROJECT_STRUCTURE.md`。
 
 ## 專案定位
 
-NSP Bank System 是一套 C++17/POSIX 的 client-server 銀行服務，重點是：
+NSP Bank System 是一套 client-server 銀行服務，重點是：
 
 - Client 使用多 thread，支援 100 個並行連線，量測 latency 與 throughput。
 - Server 使用多 process：一個 master process 管理多個 server processes；每個 server process 跑 event loop，處理多條連線。
@@ -34,17 +36,6 @@ NSP Bank System 是一套 C++17/POSIX 的 client-server 銀行服務，重點是
 - 連線/請求逾時
 - 優雅關閉（SIGINT、SIGTERM）
 - 錯誤回應
-
-## 網路與協定
-
-- TCP，IPv4/IPv6，支援 hostname 解析。
-- Header 固定 16 bytes：magic、total length、opcode、version、flags、CRC32；所有整數 big-endian。
-- Protocol version 從 1 開始；不支援的版本直接拒絕。
-- Body 依 opcode 明確定義欄位順序、寬度、長度上限；不使用 `sizeof(struct)` 直接送。
-- CRC32 覆蓋 header 前 12 bytes + on-wire body。
-- `flags` bit0 表示 XOR 混淆；文件必須標明不是安全加密。
-
-詳細格式見 `docs/PROTOCOL.md`。
 
 ## Server 與 Client 架構
 
@@ -78,8 +69,6 @@ NSP Bank System 是一套 C++17/POSIX 的 client-server 銀行服務，重點是
 - Durability：WAL 與 snapshot 放在 persistent volume；ACK 前完成 `fdatasync`。
 - Idempotency：client 提供 `(client_id, request_id)`；server 保留已處理結果，重試不重複扣款。
 - Crash recovery：fail-stop。任何 server process 在交易中死亡，master 停止全部 server processes，從 snapshot + WAL 重建 shared state，再重新啟動。決策紀錄見 `docs/adr/0001-fail-stop-recovery.md`。
-
-交易與 WAL 細節見 `docs/ACID.md`。
 
 ## 設定
 

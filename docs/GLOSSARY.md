@@ -2,26 +2,17 @@
 
 本專案的文件、code、issue 與 commit 使用這裡定義的詞。遇到未定義的縮寫，先補進本表再使用。
 
-## 1. 專案與命名
-
-| 詞 | 定義 |
-| --- | --- |
-| NSP | 課程/專案識別碼；只出現在專案名稱與文件，不用於 code namespace |
-| `bank_system` | CMake project 名稱 |
-| `bank::*` | C++ namespace；例如 `bank::net`、`bank::protocol` |
-| `bank-server` / `bank-client` / `bank-benchmark` | 執行檔名稱 |
-
-## 2. 執行模型
+## 執行模型
 
 | 詞 | 定義 |
 | --- | --- | --- |
 | master process | 建立 listener、shared memory、WAL；fork/supervise server processes；處理 signal 與 recovery |
-| server process | 由 master fork 出來的 child process；跑 event loop、處理多條連線；不是 thread |
-| client thread | client process 內的一個 thread；負責一條連線 |
+| worker process | 由 master fork 出來的 child process，跑 event loop、處理多條連線 |
+| client thread | client process 內的一個 thread，負責一條連線 |
 | event loop | server process 內用 `poll` 等待 I/O 事件並分派的迴圈 |
-| Master-Worker | 課程文件描述的多 process 模式；本專案的 master process 對應 master，server process 對應 worker |
+| Master-Worker | 課程文件描述的多 process 模式 |
 
-## 3. 交易與可靠性
+## 交易與可靠性
 
 | 詞 | 定義 |
 | --- | --- |
@@ -36,14 +27,16 @@
 | fail-stop | 發生不可恢復錯誤時停止服務，再由 master 從 WAL/snapshot 重建 |
 | recovery | 啟動時載入 snapshot、重放 WAL、忽略不完整 tail |
 
-## 4. 網路與協定
+## 網路與協定
 
 | 詞 | 定義 |
 | --- | --- |
 | protocol | application-layer wire format；本專案不使用 HTTP/WebSocket |
+| frame | 一個完整的 header + body 封包 |
 | header | 固定 16 bytes 的封包前置資料 |
 | opcode | 請求/回應類型 |
 | body | header 之後的 payload |
+| payload | body 內的應用資料；依 opcode 定義 |
 | codec | 編碼/解碼器；本專案指 protocol 的 body 編碼與解碼 |
 | magic | 封包開頭的固定識別值；用來快速判斷是否為本協定 |
 | wire format | 實際在網路上傳送的位元組格式 |
@@ -56,7 +49,7 @@
 | HTTP / WebSocket | 應用層協定；本專案不使用，改用自訂 protocol |
 | AES | advanced encryption standard；本專案目前不做，若採用需 ADR |
 
-## 5. 基礎設施
+## 基礎設施
 
 | 詞 | 定義 |
 | --- | --- |
