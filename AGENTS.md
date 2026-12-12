@@ -10,4 +10,4 @@ Canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-hu
 
 ### Domain docs
 
-Single-context layout: root `GLOSSARY.md` + `docs/adr/`. `docs/REQUIREMENTS.md` holds the assignment requirements; `docs/SPEC.md` holds the actual specification. See `docs/agents/domain.md`.
+Single-context layout: `docs/GLOSSARY.md` + `docs/adr/`. `docs/REQUIREMENTS.md` holds the assignment requirements; `docs/SPEC.md` holds the actual specification; `docs/PROJECT_STRUCTURE.md` explains the repository layout. See `docs/agents/domain.md`.
