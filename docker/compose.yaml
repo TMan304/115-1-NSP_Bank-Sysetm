@@ -6,9 +6,20 @@ services:
       target: runtime-server
       args:
         PRESET: ${PRESET:-release}
-    image: myapp-server:${PRESET:-release}
-    # ports:
-    #   - "8080:8080"
+        BUILD_JOBS: ${BUILD_JOBS:-4}
+    image: bank-server:${PRESET:-release}
+    environment:
+      BANK_WORKERS: ${BANK_WORKERS:-4}
+    ports:
+      # 只開放本機連線；要讓其他機器連入時，設定 BANK_PUBLISH_ADDRESS=0.0.0.0
+      - "${BANK_PUBLISH_ADDRESS:-127.0.0.1}:${BANK_PUBLISH_PORT:-9000}:9000"
+    volumes:
+      # WAL 與 snapshot 放在 named volume，重建容器後資料仍然存在
+      - bank-data:/var/lib/bank
+    # Master process 死亡時由 Docker 重新啟動（見 ADR-0001）
+    restart: unless-stopped
+    # 必須大於 server 的 --shutdown-timeout-ms（預設 5 秒）
+    stop_grace_period: 10s
 
   client:
     build:
@@ -17,7 +28,17 @@ services:
       target: runtime-client
       args:
         PRESET: ${PRESET:-release}
-    image: myapp-client:${PRESET:-release}
+        BUILD_JOBS: ${BUILD_JOBS:-4}
+    image: bank-client:${PRESET:-release}
+    environment:
+      BANK_HOST: server
+      BANK_ACCOUNT: ${BANK_ACCOUNT:-1}
+    # 互動模式會持續送出心跳，保持連線
+    command: ["shell"]
+    stdin_open: true
+    tty: true
+    # Client 沒有自己處理 SIGTERM；由 init 當 PID 1，停止容器時才不必等到逾時
+    init: true
     depends_on:
       - server
 
@@ -29,8 +50,14 @@ services:
       target: runtime-bench
       args:
         PRESET: ${PRESET:-release}
-    image: myapp-bench:${PRESET:-release}
+        BUILD_JOBS: ${BUILD_JOBS:-4}
+    image: bank-benchmark:${PRESET:-release}
+    environment:
+      BANK_HOST: server
+    command: ["--clients", "100", "--duration-ms", "10000"]
+    init: true
     depends_on:
       - server
-    # 之後寫好參數解析再補上，例如：
-    # command: ["--host", "server", "--port", "8080", "--clients", "100"]
+
+volumes:
+  bank-data:

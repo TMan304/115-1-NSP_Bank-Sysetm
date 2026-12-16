@@ -1,68 +1,102 @@
 # 開發環境與建置指南
 
-本專案以 Docker 封裝完整的 Ubuntu 24.04 & C/C++ & GoogleTest 建置與執行環境（涵蓋 Server、Client 與 Benchmark）。容器階段與映像檔細節請直接參閱 [`docker/`](docker/) 與 [`.devcontainer/`](.devcontainer/)，本文件僅列出快速上手指令與參數規格。
+可以直接在 Linux 上建置，或使用 Docker。程式使用 `signalfd`、`accept4`、`prctl` 等 Linux 專有功能，因此不支援 macOS 與 Windows 原生環境（可使用 WSL2 或 Docker）。
 
-## 快速指令（專案根目錄執行）
+## 在 Linux 上建置
+
+需要 GCC（支援 C++17）、CMake 3.25+、Ninja 與 GoogleTest。Ubuntu 24.04：
 
 ```bash
-# 建置 Server 與 Client（預設 Release，會自動跑 GoogleTest）
-docker compose -f docker/compose.yaml build
-
-# 切換建置 Debug 版本（Linux / WSL2）
-PRESET=debug docker compose -f docker/compose.yaml build
-# Windows PowerShell：$env:PRESET="debug"; docker compose -f docker/compose.yaml build
-
-# 啟動 / 關閉 Server 與 Client
-docker compose -f docker/compose.yaml up
-docker compose -f docker/compose.yaml down
-
-# 執行 Benchmark 壓測（自動拉起 Server，測完移除 bench 容器）
-docker compose -f docker/compose.yaml --profile bench run --rm bench
-
-# 本機寫碼 + 容器增量編譯與測試（先建一次 dev 映像檔即可重複用）
-docker build -f docker/Dockerfile --target dev -t myapp-dev .
-docker run --rm -v "$(pwd):/workspace" myapp-dev \
-  bash -c "cmake --preset debug && cmake --build --preset debug && ctest --preset debug --output-on-failure"
-
-
-# cmake相關指令待定
-
+sudo apt-get install build-essential cmake ninja-build libgtest-dev
 ```
 
-> 若使用 VS Code，直接執行命令面板 **`Dev Containers: Reopen in Container`** 即可進入開發環境。
-> 單獨建置特定階段可用 `docker build -f docker/Dockerfile --target <stage> .`（階段清單見 `docker/Dockerfile`）。
+建置並測試：
 
----
+```bash
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+```
 
-## 參數與環境變數
+執行檔位於 `build/<preset>/bin/`。
 
-### 建置期（Build-time）
+| Preset | 用途 |
+| --- | --- |
+| `debug` | 日常開發 |
+| `release` | 最佳化，用於壓測與部署 |
+| `asan` | AddressSanitizer + UndefinedBehaviorSanitizer |
+| `tsan` | ThreadSanitizer |
 
-| 名稱 | 預設值 | 合法值 | 說明 |
-| --- | --- | --- | --- |
-| `PRESET` | `release` | `debug`, `release` | 切換最佳化＋strip（`release`）或保留除錯符號（`debug`） |
-| `BUILD_JOBS` | `4` | 正整數（建議 `1`～`16`） | 平行編譯核心數；記憶體吃緊時可調降為 `2` |
+測試的分類與撰寫方式見 [TESTING.md](TESTING.md)。
 
-### 執行期（Runtime）
+## 使用 Docker
 
-> **TODO：** 實際 CLI 旗標與環境變數名稱待程式實作後對齊更新。
+映像檔的各個階段見 [`docker/Dockerfile`](../docker/Dockerfile)。建置映像檔時會執行全部測試，失敗就不會產生映像檔。以下指令都在專案根目錄執行。
 
-| 服務 | 用途 | 預設值 | 合法值 |
-| --- | --- | --- | --- |
-| `server` | 監聽埠號（Port） | `8080` | `1024`～`65535`（非 root 執行） |
-| `client` | 連線目標位址 | `server:8080` | 主機名稱或 IP ＋ Port |
-| `bench` | 模擬並行 Client 數 | `100` | 正整數 |
+建置（預設 Release）：
 
----
+```bash
+docker compose -f docker/compose.yaml build
+```
 
-## CMake 建置設定
+啟動 server 與 client：
 
-> **TODO：** 待 `CMakeLists.txt` 與 `CMakePresets.json` 定案後補充。
+```bash
+docker compose -f docker/compose.yaml up -d
+```
 
----
+執行單一指令：
 
-## 常見排查
+```bash
+docker compose -f docker/compose.yaml run --rm client deposit 500 payroll
+```
 
-* **建置被中斷（Exit Code 137 / OOM）**：調低 `BUILD_JOBS`（例如 `BUILD_JOBS=2`）。
-* **Linux 掛載編譯後 `build/` 無法刪除**：`docker run` 補上 `--user $(id -u):$(id -g)` 對齊本機 UID。
-* **Benchmark 偶發 `Connection refused**`：Server 尚未 listen 完成，先 `up -d server` 等就緒再跑 `bench`。
+進入互動模式：
+
+```bash
+docker compose -f docker/compose.yaml run --rm client shell
+```
+
+執行壓測：
+
+```bash
+docker compose -f docker/compose.yaml --profile bench run --rm bench
+```
+
+停止。WAL 與 snapshot 存放在 `bank-data` volume，不會被刪除：
+
+```bash
+docker compose -f docker/compose.yaml down
+```
+
+停止並**永久刪除所有帳務資料**：
+
+```bash
+docker compose -f docker/compose.yaml down --volumes
+```
+
+切換為 Debug 版本：在指令前加上 `PRESET=debug`（PowerShell 為 `$env:PRESET="debug"`）。其他可用的環境變數見 [CONFIGURATION.md](CONFIGURATION.md#docker-compose)。
+
+### 在容器中開發
+
+VS Code 可執行 **`Dev Containers: Reopen in Container`**。或手動使用 dev 映像檔：
+
+```bash
+docker build -f docker/Dockerfile --target dev -t bank-dev .
+```
+
+```bash
+docker run --rm -v "$(pwd):/workspace" bank-dev bash -c "cmake --preset debug && cmake --build --preset debug && ctest --preset debug"
+```
+
+## 常見問題
+
+| 現象 | 處理方式 |
+| --- | --- |
+| 建置中斷，exit code 137 | 記憶體不足，設定 `BUILD_JOBS=2` |
+| 切換本機與容器建置後，CMake 回報路徑不符 | 刪除 `build/` 後重新建置 |
+| 容器產生的 `build/` 無法刪除 | `docker run` 加上 `--user $(id -u):$(id -g)` |
+| `data directory ... is used by another server` | 同一個資料目錄已有 server 在執行 |
+| `listen on ...: Address already in use` | 改用其他 `--port`，或停止占用該埠號的程式 |
+| `allocate shared memory` 失敗 | `/dev/shm` 空間不足（約需 16 MB），Docker 可用 `--shm-size` 加大 |
+| `AUTH_FAILED` | 帳號須在 1 ~ `--accounts` 之間，且兩端的 `--pin` 相同 |
+| `INVALID_FRAME`，或登入後立即斷線 | 兩端的 `--xor-key` 必須相同 |
+| 寫入交易很慢 | 受限於磁碟 `fdatasync`，見 [BENCHMARK.md](BENCHMARK.md) |

@@ -1,0 +1,6 @@
+BasedOnStyle: Google
+Standard: c++17
+# 列舉值對應名稱的 switch 排成一行一個 case 比較容易閱讀
+AllowShortCaseLabelsOnASingleLine: true
+# 中文沒有以空白分詞，自動重排會在不適當的位置斷行
+ReflowComments: false

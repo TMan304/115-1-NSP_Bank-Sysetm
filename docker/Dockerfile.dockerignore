@@ -18,3 +18,9 @@ Dockerfile*
 compose*.yaml
 docker-compose*.yml
 README.md
+docs/
+AGENTS.md
+
+# 本機執行 server 產生的資料
+data/
+*.zip
