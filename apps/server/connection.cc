@@ -33,8 +33,17 @@ void Connection::OnReady(net::Clock::time_point now) {
   // 先寫出舊的回應以騰出空間，再讀取與處理，最後立即送出新的回應。
   Flush(now);
   if (!finished_ && !close_after_flush_ && !paused()) Read(now);
-  if (!finished_) ProcessFrames(now);
-  if (!finished_) Flush(now);
+
+  // ProcessFrames 可能因回應過多而暫停。若 Flush 隨即送完，就不會再有 POLLOUT，
+  // 而留在 decoder 的請求也不會觸發 POLLIN，所以必須在這裡繼續處理。
+  // 每次最多讀取一個 buffer，因此重複的次數有上限。
+  bool resumed = true;
+  while (!finished_ && resumed) {
+    ProcessFrames(now);
+    const bool was_paused = paused();
+    Flush(now);
+    resumed = was_paused && !paused();
+  }
 }
 
 void Connection::CheckTimeouts(net::Clock::time_point now) {
