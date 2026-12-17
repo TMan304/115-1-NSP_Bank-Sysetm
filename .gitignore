@@ -68,3 +68,9 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# bank-server 預設的資料目錄
+/data/
+
+# Python
+__pycache__/

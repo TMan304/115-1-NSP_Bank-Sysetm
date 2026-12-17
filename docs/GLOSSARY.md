@@ -5,11 +5,11 @@
 ## 執行模型
 
 | 詞 | 定義 |
-| --- | --- | --- |
-| master process | 建立 listener、shared memory、WAL；fork/supervise server processes；處理 signal 與 recovery |
+| --- | --- |
+| master process | 建立 listener、shared memory、WAL；fork/supervise worker processes；處理 signal 與 recovery |
 | worker process | 由 master fork 出來的 child process，跑 event loop、處理多條連線 |
 | client thread | client process 內的一個 thread，負責一條連線 |
-| event loop | server process 內用 `poll` 等待 I/O 事件並分派的迴圈 |
+| event loop | worker process 內用 `poll` 等待 I/O 事件並分派的迴圈 |
 | Master-Worker | 課程文件描述的多 process 模式 |
 
 ## 交易與可靠性
@@ -24,6 +24,12 @@
 | ledger | 帳本；所有帳戶與交易變動的紀錄 |
 | fdatasync | 要求 OS 將資料落到持久儲存 |
 | idempotency | 同一請求重試多次，結果與執行一次相同 |
+| client_id | client 隨機產生的 64 位元識別碼，登入時提供；與 request_id 組成 idempotency key |
+| request_id | client 為每個請求遞增的編號；重送時保持不變 |
+| txid | server 為每筆成功交易分配的連續編號 |
+| checkpoint | 寫入 snapshot 後清空 WAL |
+| torn tail | WAL 結尾因中斷而不完整的 record；recovery 時忽略 |
+| fund source | 資金來源；記錄在每筆異動中，供稽核使用 |
 | fail-stop | 發生不可恢復錯誤時停止服務，再由 master 從 WAL/snapshot 重建 |
 | recovery | 啟動時載入 snapshot、重放 WAL、忽略不完整 tail |
 
@@ -40,6 +46,8 @@
 | codec | 編碼/解碼器；本專案指 protocol 的 body 編碼與解碼 |
 | magic | 封包開頭的固定識別值；用來快速判斷是否為本協定 |
 | wire format | 實際在網路上傳送的位元組格式 |
+| heartbeat | client 閒置時定期送出的請求，讓 server 知道連線仍然有效 |
+| pipelining | 不等待回應就連續送出多個請求 |
 | backpressure | 輸出緩衝滿時停止讀取或關閉連線，避免記憶體無界成長 |
 | CRC32 | 錯誤偵測 checksum；不是密碼學認證 |
 | XOR | payload 混淆；不是安全加密 |

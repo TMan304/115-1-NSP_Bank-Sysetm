@@ -93,11 +93,17 @@ WORKDIR /opt/app
 FROM runtime-base AS runtime-server
 
 COPY --from=builder /opt/stage/server /opt/app
+# 先建立資料目錄並設定擁有者，掛載 named volume 時才會沿用這個權限
+RUN install -d -o ubuntu -g ubuntu -m 0700 /var/lib/bank
 USER ubuntu
 
-# 之後依實際 Server 監聽的 Port 自行調整
-# EXPOSE 8080
-ENTRYPOINT ["/opt/app/bin/app_server"]
+# 容器外要連得進來，必須監聽所有介面（程式預設只監聽 127.0.0.1）
+ENV BANK_BIND=0.0.0.0 \
+    BANK_PORT=9000 \
+    BANK_DATA_DIR=/var/lib/bank
+VOLUME /var/lib/bank
+EXPOSE 9000
+ENTRYPOINT ["/opt/app/bin/bank-server"]
 
 # ==========================================
 # 6. Client 最終映像檔 (runtime-client)
@@ -107,7 +113,7 @@ FROM runtime-base AS runtime-client
 COPY --from=builder /opt/stage/client /opt/app
 USER ubuntu
 
-ENTRYPOINT ["/opt/app/bin/app_client"]
+ENTRYPOINT ["/opt/app/bin/bank-client"]
 
 # ==========================================
 # 7. Benchmark 映像檔 (runtime-bench)
@@ -117,4 +123,4 @@ FROM runtime-base AS runtime-bench
 COPY --from=builder /opt/stage/bench /opt/app
 USER ubuntu
 
-ENTRYPOINT ["/opt/app/bin/app_bench"]
+ENTRYPOINT ["/opt/app/bin/bank-benchmark"]

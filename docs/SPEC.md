@@ -1,6 +1,6 @@
 # Bank System — 專案規格
 
-> 狀態：規劃中，暫未決定使用`C`還是`C++`，本`SPEC.md`以`C++`為前提撰寫，但這不代表最終定案使用`C++`。
+> 狀態：已依本規格以 C++17 實作，語言選擇見 `docs/adr/0002-cpp17.md`。
 
 本文是本專案的實際規格；課程原始要求見 `docs/REQUIREMENTS.md`。名詞定義見 `docs/GLOSSARY.md`，目錄與模組邊界見 `docs/PROJECT_STRUCTURE.md`。
 
@@ -31,7 +31,7 @@ NSP Bank System 是一套 client-server 銀行服務，重點是：
 - 儲值
 - 提款
 - 轉帳
-- 稽核資金來源
+- 稽核資金來源：查詢帳戶最近 32 筆異動，包含資金來源（現金、薪資、他行匯入、行內轉帳）與轉帳對方帳戶
 - 心跳/保持連接
 - 連線/請求逾時
 - 優雅關閉（SIGINT、SIGTERM）
@@ -73,8 +73,8 @@ NSP Bank System 是一套 client-server 銀行服務，重點是：
 ## 設定
 
 - 只支援 CLI + environment variables。
-- Client host 預設 `127.0.0.1`連本地主機端
-- client port 預設 9000
+- Client host 預設 `127.0.0.1`，連線到本機的 server
+- Client port 預設 9000
 - Server bind 預設 `127.0.0.1`
 - Server port 預設 9000
 - 所有設定、預設值、範圍記錄在 `docs/CONFIGURATION.md`。
