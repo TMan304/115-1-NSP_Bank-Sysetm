@@ -20,6 +20,8 @@
 | C | `apps/server/` 的 `worker`、`connection`、`request_handler`<br/>`libs/ledger/` 的 `shared_region`、`ledger`、`transaction_engine` | `connection_test`、`request_handler_test`、`ledger_test`、`transaction_engine_test` | IPC 與鎖：[ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 4、5、7 節 |
 | D | `libs/client/`、`apps/client/`、`apps/benchmark/`<br/>`scripts/` 的 `benchmark.sh`、`dashboard.py`、`report.py`、`report_template.html` | `stress_test`、`tests/support/` | 效能測試：[BENCHMARK.md](docs/BENCHMARK.md)、[ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 8 節 |
 
+逐檔的分工、8 分鐘講稿（每人 2 分鐘）與口試問題見 [PRESENTATION.md](docs/PRESENTATION.md)。
+
 各模組要擷取的畫面見 [EVIDENCE.md](docs/EVIDENCE.md) 的「截圖清單」。Docker 相關目錄的審查者見 [CODEOWNERS](.github/CODEOWNERS)。
 
 ---
@@ -129,6 +131,7 @@ scripts/dashboard.py
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 既有 | 架構圖、資料流、設計理由 |
 | [`docs/CODE_GUIDE.md`](docs/CODE_GUIDE.md) | 既有 | 程式碼導讀與各檔案說明 |
 | [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) | 既有 | 目錄與 CMake target |
+| [`docs/PRESENTATION.md`](docs/PRESENTATION.md) | 既有 | 檔案級分工、講稿與口試準備 |
 | [`docs/TESTING.md`](docs/TESTING.md) | 既有 | 測試方式與驗收條件對照 |
 | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | 既有 | 壓測方式、結果與解讀 |
 | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | 既有 | 安全性與可靠性的執行證明 |
