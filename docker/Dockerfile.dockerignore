@@ -17,8 +17,9 @@ docker/
 Dockerfile*
 compose*.yaml
 docker-compose*.yml
-README.md
+README*.md
 docs/
+docs-en/
 AGENTS.md
 
 # 本機執行 server 產生的資料
