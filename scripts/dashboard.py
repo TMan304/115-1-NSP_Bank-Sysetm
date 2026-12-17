@@ -307,16 +307,16 @@ def process_lines(server):
     pids = server.workers()
     master = server.process.pid
     lines = [[(BOLD, "Process"),
-              (DIM, "   worker 全部換成新的 PID，代表剛完成一次復原")],
+              (DIM, "   all worker PIDs change after each recovery")],
              [(PLAIN, f"  master  {master:>8}  CPU {server.cpu_percent(master):4.0f}%")]]
     for pid in pids[:8]:
         cpu = server.cpu_percent(pid)
         bar = "█" * round(min(cpu, 100) / 5)
         lines.append([(PLAIN, f"  worker  {pid:>8}  CPU {cpu:4.0f}%  "),
                       (BLUE, bar.ljust(20)),
-                      (PLAIN, f"  {server.connections(pid):>4} 條連線")])
+                      (PLAIN, f"  {server.connections(pid):>4} connections")])
     if len(pids) > 8:
-        lines.append([(DIM, f"  …另外 {len(pids) - 8} 個 worker process")])
+        lines.append([(DIM, f"  ... and {len(pids) - 8} more workers")])
     # 復原期間 worker 數會短暫減少，補上空行讓畫面不會跳動。
     expected = min(server.worker_count, 9)
     lines += [[]] * (expected - min(len(pids), 9))
@@ -337,27 +337,28 @@ def build_frame(options, storage, server, load, kills, processes, status, width)
     shown_elapsed = min(load.elapsed(), options.seconds)
 
     lines = [
-        [(BOLD, "bank-server 即時儀表板"),
-         (DIM, f"   {options.clients} 條連線 · {options.workload} · "
-               f"{storage} · {shown_elapsed:.0f}/{options.seconds} 秒")],
+        [(BOLD, "bank-server live dashboard"),
+         (DIM, f"   {options.clients} connections · {options.workload} · "
+               f"{storage} · {shown_elapsed:.0f}/{options.seconds} s")],
         [],
-        [(PLAIN, "平均吞吐 " if finished else "吞吐量   "), (BOLD, pad(f"{completed / seconds:,.0f} req/s", 18)),
-         (PLAIN, "平均延遲 "),
-         (BOLD, pad(f"{latency_sum / completed:.2f} ms" if completed else "—", 14)),
-         (PLAIN, "最慢的請求 "), (BOLD, f"{slowest:,.0f} ms")],
-        [(PLAIN, "已完成   "), (BOLD, pad(f"{load.total('completed'):,}", 18)),
-         (PLAIN, "錯誤     "),
-         (RED if errors else GREEN, pad(f"{errors:,}", 14)),
-         (PLAIN, "自動重送   "), (BOLD, f"{load.total('retries'):,} 次")],
-        [(PLAIN, "kill -9  "), (BOLD, pad(f"{len(kills)} 次", 18)),
-         (PLAIN, "復原時間 "), (BOLD, pad(recovery, 14)),
-         (DIM, "從偵測到死亡，到新的 worker 全部啟動")],
+        [(PLAIN, pad("Avg throughput" if finished else "Throughput", 16)),
+         (BOLD, pad(f"{completed / seconds:,.0f} req/s", 16)),
+         (PLAIN, pad("Mean latency", 15)),
+         (BOLD, pad(f"{latency_sum / completed:.2f} ms" if completed else "—", 10)),
+         (PLAIN, pad("Slowest request", 17)), (BOLD, f"{slowest:,.0f} ms")],
+        [(PLAIN, pad("Completed", 16)), (BOLD, pad(f"{load.total('completed'):,}", 16)),
+         (PLAIN, pad("Errors", 15)),
+         (RED if errors else GREEN, pad(f"{errors:,}", 10)),
+         (PLAIN, pad("Auto retries", 17)), (BOLD, f"{load.total('retries'):,}")],
+        [(PLAIN, pad("kill -9 count", 16)), (BOLD, pad(f"{len(kills)}", 16)),
+         (PLAIN, pad("Last recovery", 15)), (BOLD, pad(recovery, 10)),
+         (DIM, "crash detected to workers running")],
         [],
-        [(BOLD, "吞吐量（req/s）"), (RED, "   ▲ "), (DIM, "kill -9 一個 worker process")],
+        [(BOLD, "Throughput (req/s)"), (RED, "   ▲ "), (DIM, "kill -9 one worker process")],
     ]
     lines += throughput_chart(load.samples, kills, options, width)
     lines += processes
-    lines += [[], [(BOLD, "事件")]]
+    lines += [[], [(BOLD, "Events")]]
 
     origin = load.started_at
     events = server.logs[-VISIBLE_EVENTS:]
@@ -378,11 +379,11 @@ def kill_one_worker(server, load, kills):
     now = load.elapsed()
     recent = [kill for kill in kills if now - kill["at_s"] < KILL_WINDOW_SECONDS]
     if len(recent) >= MAX_KILLS_IN_WINDOW:
-        return "短時間內 kill 太多次，server 會判定無法復原而停止，請稍候"
+        return "Too many kills in a short time; the server would give up. Please wait"
     workers = server.workers()
     recovering = len(server.recovery_ms) < len(kills)
     if load.started_at is None or recovering or len(workers) < server.worker_count:
-        return "Worker process 尚未就緒"
+        return "Workers are not ready yet"
     pid = random.choice(workers)
     os.kill(pid, signal.SIGKILL)
     kills.append({"at_s": round(now, 3), "pid": pid})
@@ -391,7 +392,7 @@ def kill_one_worker(server, load, kills):
 
 def run_live(screen, options, storage, server, load, kills):
     """更新畫面直到壓測結束。回傳最後的 process 狀態；使用者中止時回傳 None。"""
-    hint = [(DIM, "[k] kill -9 一個 worker process   [q] 中止")]
+    hint = [(DIM, "[k] kill -9 one worker process   [q] quit")]
     notice, notice_until = None, 0.0
     next_kill = options.kill_every or float("inf")
     processes = process_lines(server)
@@ -419,7 +420,7 @@ def describe_storage(directory):
     result = subprocess.run(["stat", "-f", "-c", "%T", directory],
                             capture_output=True, text=True, check=True)
     name = result.stdout.strip()
-    return "tmpfs（記憶體，斷電不保留）" if name == "tmpfs" else name
+    return "tmpfs (in memory)" if name == "tmpfs" else name
 
 
 def parse_options():
@@ -440,13 +441,13 @@ def parse_options():
     parser.add_argument("--preset", default="release", help="使用的建置 preset")
     options = parser.parse_args()
     if options.seconds < 2 or options.clients < 1 or options.workers < 1:
-        parser.error("--seconds 至少為 2，--clients 與 --workers 至少為 1")
+        parser.error("--seconds must be at least 2; --clients and --workers at least 1")
     if not os.access(options.data_dir, os.W_OK):
-        parser.error(f"--data-dir 無法寫入：{options.data_dir}")
+        parser.error(f"--data-dir is not writable: {options.data_dir}")
     shortest = KILL_WINDOW_SECONDS / MAX_KILLS_IN_WINDOW
     if options.kill_every and options.kill_every < shortest:
-        parser.error(f"--kill-every 必須為 0 或至少 {shortest} 秒，"
-                     "否則 server 會判定無法復原而停止")
+        parser.error(f"--kill-every must be 0 or at least {shortest} seconds, "
+                     "or the server gives up and stops")
     return options
 
 
@@ -454,7 +455,7 @@ def main():
     options = parse_options()
     bin_dir = ROOT / "build" / options.preset / "bin"
     if not (bin_dir / "bank-benchmark").exists():
-        sys.exit("請先建置：cmake --preset release && cmake --build --preset release")
+        sys.exit("Build first: cmake --preset release && cmake --build --preset release")
     options.output.mkdir(parents=True, exist_ok=True)
     # 讓 SIGTERM 與 Ctrl-C 走相同的清理流程，不會留下 server 或暫存資料。
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
@@ -465,7 +466,7 @@ def main():
     try:
         server = Server(bin_dir / "bank-server", options, data_dir)
         if not server.wait_until_ready():
-            print("Server 無法啟動：", *[log[2] for log in server.logs[-3:]],
+            print("Server failed to start:", *[log[2] for log in server.logs[-3:]],
                   sep="\n  ", file=sys.stderr)
             return 1
         load = Load(bin_dir / "bank-benchmark", options, options.output)
@@ -473,23 +474,23 @@ def main():
             processes = run_live(screen, options, storage, server, load, kills)
             width = screen.width()
         if processes is None:
-            print("已中止")
+            print("Aborted")
             return 1
         if load.process.poll() is None:
             load.stop()  # Server 已經結束，壓測不可能成功
-            print("Server 意外結束，最後的訊息：", file=sys.stderr)
+            print("Server stopped unexpectedly. Last messages:", file=sys.stderr)
             for _, _, message in server.logs[-5:]:
                 print("  " + message, file=sys.stderr)
             return 1
         passed = load.finish() == 0
-        verdict = ((GREEN, "✔ 通過：沒有錯誤，所有帳戶的餘額總和正確") if passed
-                   else (RED, f"✘ 失敗：詳見 {load.text_path}"))
+        verdict = ((GREEN, "✔ PASSED: no errors, and the total balance is correct") if passed
+                   else (RED, f"✘ FAILED: see {load.text_path}"))
         # 離開 alternate screen 後重印最後一格，方便截圖。
         frame = build_frame(options, storage, server, load, kills, processes,
                             [verdict], width)
         print("\n".join(render_line(line, width) for line in frame))
     except KeyboardInterrupt:
-        print("已中止")
+        print("Aborted")
         return 130
     finally:
         if load is not None:
@@ -507,7 +508,7 @@ def main():
         json.dumps(run, ensure_ascii=False, indent=2) + "\n")
     html = options.output / "report.html"
     report.write(html, run_dir=options.output)
-    print(f"\n圖表：{html}")
+    print(f"\nReport: {html}")
     return 0 if passed else 1
 
 
