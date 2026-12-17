@@ -28,33 +28,33 @@ start_server() {
   "$bin_dir/bank-client" ping > /dev/null  # 會自動重試到 server 就緒
 }
 
-title "1. 啟動：1 個 master process 與 4 個 worker process"
+title "1. Startup: 1 master process and 4 worker processes"
 start_server --failpoint mid_apply --idle-timeout-ms 3000
 ps -o pid,ppid,stat,args --pid "$server_pid" --ppid "$server_pid" | cut -c1-78
 
-title "2. 登入驗證：PIN 錯誤會被拒絕"
+title "2. Login: a wrong PIN is rejected"
 run --pin 0000 balance
 
-title "3. 基本操作"
+title "3. Basic operations"
 run deposit 500 payroll
 run withdraw 200
 
-title "4. 當機復原：轉帳扣款後、入帳前，worker 被 kill -9"
+title "4. Crash recovery: worker killed with kill -9 after debit, before credit"
 run transfer 2 700
-echo "（client 已自動重連並重送，下面確認只執行一次）"
+echo "(client reconnected and resent automatically; audit confirms transfer ran once)"
 run audit
 run --account 2 audit
 
-title "5. 心跳：閒置逾時為 3 秒，閒置 7 秒後連線仍可使用"
+title "5. Heartbeat: idle timeout is 3 s, connection still works after 7 s idle"
 { echo "balance"; sleep 7; echo "balance"; } | "$bin_dir/bank-client" shell
 
-title "6. Graceful shutdown：SIGINT"
+title "6. Graceful shutdown: SIGINT"
 kill -INT "$server_pid"
 wait "$server_pid" && echo "server exit code: 0"
 server_pid=""
-echo "殘留的 process：$(pgrep -fc -- "--data-dir $data_dir" || true)"
-echo "殘留的 shared memory：$(find /dev/shm -name 'bank_system_*' | wc -l)"
+echo "remaining processes: $(pgrep -fc -- "--data-dir $data_dir" || true)"
+echo "remaining shared memory: $(find /dev/shm -name 'bank_system_*' | wc -l)"
 
-title "7. 重新啟動：資料仍然存在"
+title "7. Restart: the data is still there"
 start_server
 run balance
