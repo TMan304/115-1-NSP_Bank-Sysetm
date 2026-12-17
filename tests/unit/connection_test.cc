@@ -100,6 +100,44 @@ TEST_F(ConnectionTest, PausesReadingWhilePeerDoesNotReceive) {
   EXPECT_NE(connection_->PollEvents() & POLLIN, 0);
 }
 
+TEST_F(ConnectionTest, ResumesWhenFlushEndsPause) {
+  // 回應超過暫停門檻，但一次就能全部送出：之後不會再有 POLLOUT，
+  // 留在 decoder 的請求也不會觸發 POLLIN，必須在同一次 OnReady 處理完。
+  for (std::uint64_t i = 1; i <= ledger::kHistoryPerAccount; ++i) {
+    ASSERT_TRUE(engine_.Execute(bank::testing::Deposit(i, 1, 1)).ok());
+  }
+  // 預設的 send buffer 小於門檻，會留下 POLLOUT 而測不到這個情況。
+  int size = static_cast<int>(kMaxPendingOutputBytes) * 2;
+  socklen_t length = sizeof(size);
+  ASSERT_EQ(
+      ::setsockopt(connection_->fd(), SOL_SOCKET, SO_SNDBUF, &size, length), 0);
+  ASSERT_EQ(
+      ::getsockopt(connection_->fd(), SOL_SOCKET, SO_SNDBUF, &size, &length),
+      0);
+  if (size < static_cast<int>(kMaxPendingOutputBytes) * 3 / 2) {
+    GTEST_SKIP() << "net.core.wmem_max is too small: " << size;
+  }
+
+  const Bytes request = EncodeMessage(AuditRequest{}, config_.xor_key);
+  const std::size_t sent = 16 * 1024 / request.size();  // 一次讀取就能收完
+  Bytes batch;
+  for (std::size_t i = 0; i < sent; ++i) {
+    batch.insert(batch.end(), request.begin(), request.end());
+  }
+  ASSERT_EQ(Write(batch), batch.size());
+
+  // 和 event loop 一樣，只有 poll 回報就緒才呼叫 OnReady。
+  std::size_t received = 0;
+  while (true) {
+    pollfd entry{connection_->fd(), connection_->PollEvents(), 0};
+    ASSERT_GE(::poll(&entry, 1, 0), 0);
+    if (entry.revents == 0) break;
+    connection_->OnReady(now_);
+    received += ReceiveAll();
+  }
+  EXPECT_EQ(received, sent);
+}
+
 TEST_F(ConnectionTest, HandlesPipelinedRequestsInOneRead) {
   Bytes batch;
   for (std::uint64_t id = 1; id <= 10; ++id) {
