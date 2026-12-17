@@ -10,7 +10,7 @@ cmake --preset release && cmake --build --preset release
 scripts/demo.sh
 ```
 
-> **繳交前待辦**：課程要求附上執行時期的畫面截圖。請依下方的截圖清單擷取，放在對應段落下方。
+> 截圖清單的執行畫面已放在對應段落下方。
 
 設計理念見 [ARCHITECTURE.md](ARCHITECTURE.md) 的第 5、6、7、9 節。
 
@@ -32,6 +32,14 @@ scripts/demo.sh
 
 第 5 項不能用 `ls /dev/shm` 觀察：shared memory 建立後立刻 `shm_unlink`，名稱不會留在目錄中，因此 server 就算被 `kill -9` 也不會殘留。
 
+## 共用函式庫：Server 與 client 連結同一個動態函式庫
+
+```bash
+ldd build/release/bin/bank-server build/release/bin/bank-client
+```
+
+![Server 與 client 都連結 libbank_common.so](images/evidence-01-shared-library.png)
+
 ## 啟動：1 個 master process 與 4 個 worker process
 
 `PPID` 顯示 4 個 worker process 都是 master process 的 child process。
@@ -47,6 +55,8 @@ scripts/demo.sh
   71605   71601 S<   build/release/bin/bank-server --data-dir /tmp/…
   71606   71601 S<   build/release/bin/bank-server --data-dir /tmp/…
 ```
+
+![1 個 master process 與 4 個 worker process](images/evidence-04-processes.png)
 
 ## 登入驗證：PIN 錯誤會被拒絕
 
@@ -66,6 +76,14 @@ $ bank-client withdraw 200
 OK txid=2 balance=100300
 ```
 
+## 並行交易：多個 process 同時交易，總額不變
+
+```bash
+ctest --preset release -R ConcurrentProcesses -V
+```
+
+![多個 process 同時交易的總額不變](images/evidence-03-concurrent-processes.png)
+
 ## 當機復原：轉帳扣款後、入帳前，worker 被 kill -9
 
 Worker process 在扣款後、入帳前死亡。Master process 從 WAL 重建狀態，client 自動重送；兩個帳戶都只有一筆 txid 3 的轉帳，金額沒有遺失也沒有重複。
@@ -78,7 +96,7 @@ $ bank-client transfer 2 700
 [2026-12-17 05:20:35.677][71601][INFO ][storage.cc:56] replayed 3 transactions from WAL, last txid 3
 [2026-12-17 05:20:35.678][71601][INFO ][master.cc:147] recovery complete, 4 workers running
 OK txid=3 balance=99600
-（client 已自動重連並重送，下面確認只執行一次）
+(client reconnected and resent automatically; audit confirms transfer ran once)
 $ bank-client audit
 TXID     TIME                TYPE      SOURCE    COUNTERPARTY        DELTA      BALANCE
 3        2026-12-17 05:20:35 transfer  -                    2         -700        99600
@@ -88,6 +106,8 @@ $ bank-client --account 2 audit
 TXID     TIME                TYPE      SOURCE    COUNTERPARTY        DELTA      BALANCE
 3        2026-12-17 05:20:35 transfer  internal             1         +700       100700
 ```
+
+![轉帳途中 worker 被 kill -9，復原後金額正確](images/evidence-08-crash-recovery.png)
 
 ## 心跳：閒置逾時為 3 秒，閒置 7 秒後連線仍可使用
 
@@ -99,6 +119,16 @@ bank> balance=99600
 bank> balance=99600
 bank>
 ```
+
+## 執行中使用 shared memory
+
+執行中可在 master process 的記憶體映射看到 shared memory：
+
+```bash
+grep bank_system /proc/<master PID>/maps
+```
+
+![執行中使用 shared memory](images/evidence-05-shared-memory.png)
 
 ## Graceful shutdown：SIGINT
 
@@ -113,9 +143,11 @@ bank>
 [2026-12-17 05:20:42.713][71601][INFO ][master.cc:242]   worker 3 handled 5 requests
 [2026-12-17 05:20:42.713][71601][INFO ][master.cc:227] shutdown complete
 server exit code: 0
-殘留的 process：0
-殘留的 shared memory：0
+remaining processes: 0
+remaining shared memory: 0
 ```
+
+![Graceful shutdown 後沒有殘留的 process 或 shared memory](images/evidence-05-shared-memory-after.png)
 
 ## 重新啟動：資料仍然存在
 
@@ -127,6 +159,14 @@ server exit code: 0
 $ bank-client balance
 balance=99600
 ```
+
+## 100 條並行連線
+
+```bash
+build/release/bin/bank-benchmark --clients 100
+```
+
+![100 條並行連線的延遲、吞吐量與一致性](images/evidence-02-benchmark.png)
 
 ## 高負載下的當機復原
 
@@ -146,7 +186,28 @@ scripts/dashboard.py
 ctest --preset release -R "BitFlip|CorruptFrame"
 ```
 
+![損毀的封包會被 CRC32 擋下](images/evidence-06-crc32.png)
+
+## 封包的 payload 不是明文
+
+預設 XOR key 90 時，登入封包中找不到 PIN `1234`；對照組在 server 與 client 都加上 `--xor-key 0` 後，可以看到明文 `1234`。
+
+```bash
+sudo tcpdump -i lo -X 'tcp port 9000 and tcp[tcpflags] & tcp-push != 0 and dst port 9000' -c 1
+bank-client balance
+```
+
+![封包的 payload 不是明文](images/evidence-09-payload-obfuscation.png)
+
 ## 逾時處理
+
+### 連線後不登入，5 秒後被斷線
+
+```bash
+nc 127.0.0.1 9000
+```
+
+![連線後不登入，server 日誌出現 login timeout](images/evidence-07-login-timeout.png)
 
 ```bash
 ctest --preset release -R "NeverLogsIn|IncompleteFrame|NeverReads|IdleTimeout"

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <!-- 由 scripts/report.py 填入數據。不使用外部資源，因此可以離線開啟。 -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>bank-server 壓測報告</title>
+<title>bank-server Stress Test Report</title>
 <style>
   :root {
     color-scheme: light;
@@ -67,7 +67,7 @@
 </style>
 </head>
 <body>
-<main id="main"><h1>bank-server 壓測報告</h1></main>
+<main id="main"><h1>bank-server Stress Test Report</h1></main>
 <div id="tooltip" role="status"></div>
 <script type="application/json" id="data">__REPORT_DATA__</script>
 <script>
@@ -183,7 +183,7 @@ function lineChart(card, options) {
                                         visibility: "hidden"});
     const hit = addSvg(svg, "rect", {x: margin.left, y: margin.top, width: right - margin.left,
                                      height: bottom - margin.top, fill: "transparent",
-                                     tabindex: 0, "aria-label": `${options.label}，用左右鍵瀏覽`});
+                                     tabindex: 0, "aria-label": `${options.label}, use the left and right arrow keys to browse`});
     let current = 0;
     const show = index => {
       current = Math.min(xs.length - 1, Math.max(0, index));
@@ -245,9 +245,9 @@ function logAxis(values) {
 
 function renderRun(run) {
   const {result, kills} = run;
-  add(main, "h2", kills.length ? "壓測途中持續 kill -9 worker process" : "壓測過程");
-  add(main, "p", `${run.clients} 條並行連線、${run.workers} 個 worker process、${run.workload}，` +
-                 `持續 ${run.seconds} 秒。資料目錄：${run.storage}。`);
+  add(main, "h2", kills.length ? "kill -9 on a worker process during the stress test" : "Stress test");
+  add(main, "p", `${run.clients} concurrent connections, ${run.workers} worker processes, ${run.workload}, ` +
+                 `${run.seconds} seconds. Data directory: ${run.storage}.`);
 
   const tiles = add(main, "div", undefined, "tiles");
   const tile = (label, value, icon, color) => {
@@ -257,14 +257,14 @@ function renderRun(run) {
     if (icon) add(line, "span", `${icon} `).style.color = color;
     line.append(value);
   };
-  tile("餘額總和檢查", result.consistent ? "正確" : "不一致",
+  tile("Total balance check", result.consistent ? "Correct" : "Mismatch",
        result.consistent ? "✔" : "✘", result.consistent ? "var(--good)" : "var(--critical)");
-  tile("失敗的請求", full(result.errors));
-  tile("完成的請求", compact(result.latency_ms.all.count));
-  tile("平均吞吐量", `${compact(result.throughput_rps)}/s`);
+  tile("Failed requests", full(result.errors));
+  tile("Completed requests", compact(result.latency_ms.all.count));
+  tile("Average throughput", `${compact(result.throughput_rps)}/s`);
   const recoveries = kills.map(kill => kill.recovery_ms).filter(value => value !== undefined);
-  if (kills.length) tile("kill -9 次數", full(kills.length));
-  if (recoveries.length) tile("最長復原時間", ms(Math.max(...recoveries)));
+  if (kills.length) tile("kill -9 count", full(kills.length));
+  if (recoveries.length) tile("Longest recovery", ms(Math.max(...recoveries)));
 
   // 最後一段通常不足一個取樣間隔，換算成速率會失真，因此不畫。
   const samples = run.samples.filter((sample, i) =>
@@ -278,7 +278,7 @@ function renderRun(run) {
     xs, markers: kills.map(kill => ({x: kill.at_s, label: "✕ kill"})),
     xTicks: Array.from({length: Math.floor(run.seconds / tickStep)}, (_, i) => (i + 1) * tickStep)
       .filter(tick => tick <= xs.at(-1) + .1),
-    xFormat: value => `${value}s`, tooltipTitle: value => `${value.toFixed(2)} 秒`,
+    xFormat: value => `${value}s`, tooltipTitle: value => `${value.toFixed(2)} s`,
   };
   const chart = (title, note, name, values, format) => {
     const card = add(main, "div", undefined, "card");
@@ -287,9 +287,10 @@ function renderRun(run) {
     lineChart(card, {...shared, label: title, format, axis: linearAxis(Math.max(...values)),
                      series: [{name, color: SERIES_COLORS[0], values}]});
   };
-  chart("吞吐量（req/s）", `每 ${run.sample_ms} ms 取樣一次。`, "req/s", rates, full);
-  chart("最慢的請求（ms）", "每段期間內完成的請求中，等待最久的一個；包含斷線重連與重送的時間。",
-        "最慢的請求", slowest, ms);
+  chart("Throughput (req/s)", `Sampled every ${run.sample_ms} ms.`, "req/s", rates, full);
+  chart("Slowest request (ms)",
+        "The longest wait among requests completed in each interval, including reconnect and resend.",
+        "slowest request", slowest, ms);
 
   const perSecond = new Map();
   samples.forEach((sample, i) => {
@@ -300,25 +301,26 @@ function renderRun(run) {
     row.max = Math.max(row.max, sample.max_ms);
     perSecond.set(second, row);
   });
-  addTable(main, "每秒數據", ["第幾秒", "完成的請求", "最慢的請求", "重送", "kill 的 PID（復原時間）"],
+  addTable(main, "Data per second",
+    ["Second", "Completed", "Slowest request", "Resends", "Killed PID (recovery time)"],
     [...perSecond].map(([second, row]) => [second, full(row.completed), ms(row.max), row.retries,
       kills.filter(kill => Math.ceil(kill.at_s) === second)
-           .map(kill => `${kill.pid}（${kill.recovery_ms ?? "?"} ms）`).join("、")]));
+           .map(kill => `${kill.pid} (${kill.recovery_ms ?? "?"} ms)`).join(", ")]));
 }
 
 // ------------------------------------------------------------ 不同 worker 數的比較
 
 function renderSweeps(sweeps) {
-  const NAMES = {read: "純查詢", mixed: "混合", write: "純轉帳"};
+  const NAMES = {read: "Read", mixed: "Mixed", write: "Write"};
   const unique = key => [...new Set(sweeps.flatMap(sweep => sweep.rows.map(row => row[key])))];
   const workloads = Object.keys(NAMES).filter(name => unique("workload").includes(name));
   const clientCounts = unique("clients").sort((a, b) => a - b);
 
-  add(main, "h2", "Worker process 數與效能");
-  add(main, "p", "縱軸為對數刻度，每一格差 10 倍。");
+  add(main, "h2", "Performance by number of worker processes");
+  add(main, "p", "The vertical axis is logarithmic; each grid line is a factor of 10.");
   let clients = clientCounts[0];
   if (clientCounts.length > 1) {
-    const label = add(main, "label", "並行連線數 ");
+    const label = add(main, "label", "Concurrent connections ");
     const select = add(label, "select");
     for (const count of clientCounts) add(select, "option", count);
     select.addEventListener("change", () => { clients = +select.value; render(); });
@@ -337,8 +339,8 @@ function renderSweeps(sweeps) {
         item.append(sweep.label);
       }
     }
-    for (const [key, title, format] of [["throughput", "吞吐量（req/s）", full],
-                                        ["p99", "p99 latency（ms）", ms]]) {
+    for (const [key, title, format] of [["throughput", "throughput (req/s)", full],
+                                        ["p99", "p99 latency (ms)", ms]]) {
       const row = add(body, "div", undefined, "row");
       // 同一列共用縱軸，各種請求組合才能直接比較高低。
       const axis = logAxis(chosen.flatMap(sweep => sweep.rows.map(one => one[key])));
@@ -351,20 +353,20 @@ function renderSweeps(sweeps) {
           .sort((a, b) => a - b);
         if (!xs.length) continue;
         const card = add(row, "div", undefined, "card");
-        add(card, "h3", `${NAMES[workload]}：${title}`);
+        add(card, "h3", `${NAMES[workload]}: ${title}`);
         lineChart(card, {xs, ordinal: true, log: true, axis, format, height: 210,
-          label: `${NAMES[workload]}：${title}`, xTicks: xs, xFormat: String,
-          tooltipTitle: count => `${count} 個 worker process`,
+          label: `${NAMES[workload]}: ${title}`, xTicks: xs, xFormat: String,
+          tooltipTitle: count => `${count} worker process${count === 1 ? "" : "es"}`,
           series: chosen.map(sweep => ({name: sweep.label, color: sweep.color,
             values: xs.map(count => of(sweep).find(one => one.workers === count)[key])}))});
       }
     }
-    add(body, "p", "橫軸為 worker process 數。").style.marginTop = "8px";
-    addTable(body, "完整數據",
-      ["儲存裝置", "請求組合", "Worker 數", "req/s", "p50", "p99", "錯誤", "餘額總和"],
+    add(body, "p", "The horizontal axis is the number of worker processes.").style.marginTop = "8px";
+    addTable(body, "Full data",
+      ["Storage", "Workload", "Workers", "req/s", "p50", "p99", "Errors", "Total balance"],
       chosen.flatMap(sweep => sweep.rows.map(one => [sweep.label, NAMES[one.workload], one.workers,
         full(one.throughput), ms(one.p50), ms(one.p99), one.errors,
-        one.consistent ? "正確" : "不一致"])));
+        one.consistent ? "Correct" : "Mismatch"])));
   }
   render();
 }
