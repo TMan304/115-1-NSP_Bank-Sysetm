@@ -11,9 +11,37 @@
 | 0:00 – 2:00 | A Sajuna | 1 – 4 | 專案目標、協定設計 |
 | 2:00 – 4:00 | B TMan | 5 – 6 | 系統架構、當機復原 |
 | 4:00 – 6:00 | C easn | 7 – 8 | Worker 與 IPC、ACID 交易 |
-| 6:00 – 8:00 | D Cyantus_LYX | 9 – 11 | Client、壓測結果、總結 |
+| 6:00 – 8:00 | D Cyantus_LYX | 9 – 12 | Client、測試成果、Demo、總結 |
 
-講稿為英文，與四人版簡報（Bank-System (8 min, 4 presenters)）每頁的講者備註相同。每人 232 到 255 個英文單字，以每分鐘 130 字計算為 107 到 118 秒，留有換人的時間。請各自計時練習；修改講稿時，兩邊要一起改。
+講稿為英文，與四人版簡報（Bank-System (8 min, 4 presenters)）每頁的講者備註相同。每人 237 到 255 個英文單字，以每分鐘 130 字計算為 109 到 118 秒，留有換人的時間。請各自計時練習；修改講稿時，兩邊要一起改。
+
+## 報告規定與繳交清單
+
+每組 8 分鐘，全程英文。老師會依簡報上的分工點名提問，只問各自負責的部分。
+
+- [ ] 當天課堂先填寫專題題目
+- [ ] 繳交最終簡報檔
+- [ ] 繳交 GitHub 專案，確認 `main` 是最終版本
+- [x] 簡報首頁列出所有組員姓名（投影片 1）
+- [x] 簡報列出每個人的分工（投影片 2）
+- [ ] 錄製 Demo 影片，放進投影片 11
+- [ ] 依 [EVIDENCE.md](EVIDENCE.md) 的截圖清單補上畫面截圖
+- [ ] 四人一起計時排練，包含換人與播放影片
+
+### 錄製 Demo 影片
+
+由 D 負責。使用儀表板，一個畫面就能看到 100 條連線、`kill -9`、復原時間與最後的餘額檢查：
+
+```bash
+scripts/dashboard.py --seconds 25 --kill-every 5
+```
+
+1. 終端機設為 110 × 40 以上、字體放大，錄製 16:9 的畫面。
+2. 錄到最後出現 `PASSED` 為止，再剪成約 25 秒，不需要聲音。
+3. 放進投影片 11，報告時一邊播放一邊念該頁講稿。
+4. 在報告用的電腦上試播一次，並另存一份影片檔，以防簡報無法播放。
+
+每次執行的請求數都不同，影片的數字不會等於簡報中的 13,652,429；後者來自 [BENCHMARK.md](BENCHMARK.md) 記錄的 30 秒測試。
 
 ## 如何準備
 
@@ -362,14 +390,14 @@ C++ 約 1,380 行，另有 script 約 1,060 行。
 | `apps/benchmark/report.h`、`.cc` | 156 | 統計與輸出 | `PercentileMs` |
 | `apps/benchmark/timeline.h`、`.cc` | 175 | 逐時統計 | `LiveProgress` 為什麼對齊 64 bytes |
 | `scripts/benchmark.sh` | 67 | 測試多種 worker 數與 workload | 每組 worker 數使用全新的資料目錄 |
-| `scripts/dashboard.py` | 515 | 即時儀表板，定期 `kill -9` | `kill_one_worker` 的限制 |
+| `scripts/dashboard.py` | 516 | 即時儀表板，定期 `kill -9` | `kill_one_worker` 的限制 |
 | `scripts/report.py`、`report_template.html` | 480 | 產生 HTML 圖表 | 資料如何嵌入範本 |
 
 測試：`tests/integration/stress_test.cc`；`tests/support/` 的 `server_process`（啟動真正的 server）、`engine_fixture.h`、`temp_directory.h`、`transactions.h`。
 
 文件：[BENCHMARK.md](BENCHMARK.md)、[ARCHITECTURE.md](ARCHITECTURE.md) 第 8 節、[EVIDENCE.md](EVIDENCE.md)。
 
-### 講稿（投影片 9 – 11，約 230 字）
+### 講稿（投影片 9 – 12，約 240 字）
 
 **投影片 9 服務與 client**
 
@@ -377,17 +405,21 @@ C++ 約 1,380 行，另有 script 約 1,060 行。
 >
 > Users can log in, check the balance, deposit, withdraw, transfer, and see their last 32 changes with the source of the money.
 >
-> The hard part is a lost connection. After a timeout, the client cannot know whether the request was lost or only the reply was lost. So it reconnects and sends the request again with the same request ID, and the server makes sure it runs only once. The waiting time doubles after each failure, with some randomness, so clients do not all return at the same moment.
+> The hard part is a lost connection. After a timeout, the client cannot know whether the request was lost or only the reply was lost. So it reconnects and sends the same request ID again, and the server makes sure it runs only once.
 
-**投影片 10 壓測**
+**投影片 10 測試與成果**
 
-> For the stress test, one hundred threads open one hundred connections, and they all start together.
+> We wrote 71 automated tests, and we also run them with sanitizers to find memory errors and data races.
 >
-> With data in memory, we reach about 444 thousand requests per second. This shows the speed of our program. On a real SSD, it is about 4 thousand, because every transaction waits for the disk. That is the price of not losing data.
->
-> Then, with data in memory, we killed a Worker five times in thirty seconds. We completed more than 13 million requests, with zero failures, and the total balance was correct.
+> For the stress test, one hundred threads open one hundred connections. With data in memory, we reach about 444 thousand requests per second. On a real SSD, it is about 4 thousand, because every transaction waits for the disk. That is the price of not losing data.
 
-**投影片 11 總結**
+**投影片 11 Demo（播放影片）**
+
+> This is a recording of a real run. One hundred clients are sending requests, and we kill a Worker every five seconds. Each time, the throughput dips only for a moment. The Master recovers, and the clients reconnect by themselves.
+>
+> In our thirty-second test, we completed more than 13 million requests with zero failures, and the total balance was correct.
+
+**投影片 12 總結**
 
 > To conclude: our system is correct, concurrent, and recovers from crashes. The disk sync limits our write speed, so our next step is group commit, which lets many transactions share one sync.
 >
