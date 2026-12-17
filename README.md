@@ -4,14 +4,23 @@
 
 ## 團隊分工
 
-| 成員 | 負責 |
-| --- | --- |
-| Sajuna | 協定與函式庫 |
-| 王界誠 | 主機端 |
-| Cyantus_LYX | 客戶端與壓測 |
-| easn | 主機端 |
+| 成員 | 模組 | 負責內容 |
+| --- | --- | --- |
+| Sajuna | A：協定與共用函式庫 | 封包格式、CRC32、XOR、socket 包裝、日誌，建置成共用的 `libbank_common.so` |
+| 王界誠（TMan） | B：Master process、復原與整合 | Prefork、信號處理、graceful shutdown、WAL 與 snapshot、crash recovery、建置系統與 Docker |
+| easn | C：Worker process 與 IPC | Event loop、連線逾時、請求處理、shared memory、robust mutex、交易邏輯 |
+| Cyantus_LYX | D：Client 與壓測 | 自動重連的 client、多執行緒壓測、延遲與吞吐量統計、儀表板與圖表 |
 
-詳細分工範圍見 -> [CODEOWNERS](.github/CODEOWNERS)
+### 負責檔案
+
+| 模組 | 程式 | 測試 | 報告章節 |
+| --- | --- | --- | --- |
+| A | `libs/common/`、`libs/protocol/`、`libs/net/` | `common_test`、`frame_test`、`messages_test`、`protocol_test` | 協定設計：[protocol.md](docs/protocol.md)、[ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 9 節 |
+| B | `apps/server/` 的 `main`、`master`、`server_config`<br/>`libs/ledger/` 的 `wal`、`snapshot`、`storage`、`file_util`、`failpoint`<br/>CMake、`docker/`、`scripts/demo.sh` | `storage_test`、`crash_recovery_test`、`lifecycle_test` | 系統架構與復原：[ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 1、2、3、6 節 |
+| C | `apps/server/` 的 `worker`、`connection`、`request_handler`<br/>`libs/ledger/` 的 `shared_region`、`ledger`、`transaction_engine` | `connection_test`、`request_handler_test`、`ledger_test`、`transaction_engine_test` | IPC 與鎖：[ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 4、5、7 節 |
+| D | `libs/client/`、`apps/client/`、`apps/benchmark/`<br/>`scripts/` 的 `benchmark.sh`、`dashboard.py`、`report.py`、`report_template.html` | `stress_test`、`tests/support/` | 效能測試：[BENCHMARK.md](docs/BENCHMARK.md)、[ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 8 節 |
+
+各模組要擷取的畫面見 [EVIDENCE.md](docs/EVIDENCE.md) 的「截圖清單」。Docker 相關目錄的審查者見 [CODEOWNERS](.github/CODEOWNERS)。
 
 ---
 

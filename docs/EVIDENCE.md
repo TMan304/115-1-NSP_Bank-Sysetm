@@ -10,9 +10,27 @@ cmake --preset release && cmake --build --preset release
 scripts/demo.sh
 ```
 
-> **繳交前待辦**：課程要求附上執行時期的畫面截圖。請執行上述腳本並截圖，放在對應段落下方。
+> **繳交前待辦**：課程要求附上執行時期的畫面截圖。請依下方的截圖清單擷取，放在對應段落下方。
 
 設計理念見 [ARCHITECTURE.md](ARCHITECTURE.md) 的第 5、6、7、9 節。
+
+## 截圖清單
+
+模組代號對應 [README](../README.md) 的「團隊分工」。「示範腳本」指 `scripts/demo.sh` 輸出中的段落編號；其餘指令使用預設的 port 9000，需先啟動 server。
+
+| # | 模組 | 要證明的事 | 做法 |
+| ---: | --- | --- | --- |
+| 1 | B | Server 與 client 連結同一個動態函式庫 | `ldd build/release/bin/bank-server build/release/bin/bank-client`，找到 `libbank_common.so` |
+| 2 | D | 100 條並行連線的延遲、吞吐量與一致性 | `build/release/bin/bank-benchmark --clients 100`，或 `scripts/dashboard.py` 的最後畫面 |
+| 3 | C | 多個 process 同時交易，總額不變 | `ctest --preset release -R ConcurrentProcesses -V` |
+| 4 | B | 1 個 master process 與 4 個 worker process | 示範腳本第 1 段 |
+| 5 | B | 執行中使用 shared memory，關閉後沒有殘留 | 執行中：`grep bank_system /proc/<master PID>/maps`；關閉後：示範腳本第 6 段 |
+| 6 | A | 損毀的封包會被 CRC32 擋下 | `ctest --preset release -R "BitFlip\|CorruptFrame"` |
+| 7 | C | 連上後不登入，5 秒後被斷線 | `nc 127.0.0.1 9000`，server 日誌出現 `login timeout` |
+| 8 | B | 轉帳途中 worker process 被 `kill -9`，復原後金額正確 | 示範腳本第 4 段 |
+| 9 | A | 封包的 payload 不是明文 | `sudo tcpdump -i lo -X port 9000`，同時執行 `bank-client balance`：登入封包中找不到 PIN `1234`。對照組：server 與 client 都加上 `--xor-key 0`，就會看到 `1234` |
+
+第 5 項不能用 `ls /dev/shm` 觀察：shared memory 建立後立刻 `shm_unlink`，名稱不會留在目錄中，因此 server 就算被 `kill -9` 也不會殘留。
 
 ## 啟動：1 個 master process 與 4 個 worker process
 
